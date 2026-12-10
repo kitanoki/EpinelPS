@@ -94,29 +94,40 @@ public static class NormalShopHelper
         {
             if (!GameData.Instance.ContentsShopProductTable.TryGetValue(selection.Value, out var product))
                 continue;
-            result.List.Add(new NetShopProductInfoData
-            {
-                Order = product.ProductOrder,
-                ProductId = product.Id,
-                BuyLimitCount = product.IsLimit ? product.BuyLimitCount : 0,
-                BuyCount = state.BuyCountsByOrder.GetValueOrDefault(product.ProductOrder),
-            });
+            result.List.Add(BuildProductInfo(product, state.BuyCountsByOrder.GetValueOrDefault(product.ProductOrder)));
         }
         if (isMileage)
         {
-            GetPinnedProducts(user, shop).ForEach(p =>
-                {
-                    result.List.Add(new NetShopProductInfoData
-                    {
-                        Order = p.ProductOrder,
-                        ProductId = p.Id,
-                        BuyLimitCount = p.BuyLimitCount,
-                        BuyCount = state.PinnedBuyCounts.GetValueOrDefault(p.Id),
-                    });
-                });
+            foreach (var product in GetPinnedProducts(user, shop))
+                result.List.Add(BuildProductInfo(product, state.PinnedBuyCounts.GetValueOrDefault(product.Id)));
         }
 
         return result;
+    }
+
+    private static NetShopProductInfoData BuildProductInfo(ContentsShopProductRecord product, int buyCount)
+    {
+        // The 154.8.6 protocol includes goods and price metadata in each product entry.
+        return new NetShopProductInfoData
+        {
+            Order = product.ProductOrder,
+            ProductId = product.Id,
+            BuyLimitCount = product.IsLimit ? product.BuyLimitCount : 0,
+            BuyCount = buyCount,
+            GoodsType = (int)product.GoodsType,
+            GoodsId = product.GoodsId,
+            GoodsValue = product.GoodsValue,
+            PriceType = (int)product.PriceType,
+            PriceId = product.PriceId,
+            PriceValue = product.PriceValue,
+            // Without an applied discount, the final price is the base price charged by TryPurchase.
+            DiscountedPrice = product.PriceValue,
+            IsLimit = product.IsLimit,
+            BundleId = product.BundleId,
+            ProductProb = product.ProductProb,
+            DiscountProbId = product.DiscountProbId,
+            AddMark = (int)product.AddMark,
+        };
     }
 
     private static long GetRenewAt(ContentsShopRecord shop, DateTime now)
